@@ -6,10 +6,12 @@ readme = "README.md"
 authors = [
     { name = "Syakira", email = "140862702+syakiranada@users.noreply.github.com" }
 ]
-requires-python = ">=3.14"
+requires-python = ">=3.13"
 dependencies = [
     "pandas>=3.1.2",
+    "psycopg[binary,pool]>=3.3.10",
     "pyarrow>=26.0.1",
+    "sqlalchemy>=2.1.10",
 ]
 
 [project.scripts]
@@ -18,3 +20,9 @@ pipeline = "pipeline:main"
 [build-system]
 requires = ["uv_build>=0.13.16,<0.14.0"]
 build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "jupyter>=1.1.1",
+    "pgcli>=4.7.1",
+]
