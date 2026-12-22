@@ -1,15 +1,9 @@
 #!/usr/bin/env python
 # coding: utf-8
 
-
-
 import pandas as pd
-
-year = 2021
-month = 1
-
-prefix = 'https://github.com/DataTalksClub/nyc-tlc-data/releases/download/yellow'
-url = f'{prefix}/yellow_tripdata_2021-01.csv.gz'
+from sqlalchemy import create_engine
+from tqdm.auto import tqdm
 
 dtype = {
     "VendorID": "Int64",
@@ -35,79 +29,47 @@ parse_dates = [
     "tpep_dropoff_datetime"
 ]
 
-df = pd.read_csv(
-    url,
-    # nrows = 100,
-    dtype = dtype,
-    parse_dates = parse_dates
-)
+def run():
+    pg_user = 'root'
+    pg_pass = 'root'
+    pg_host = 'localhost'
+    pg_port = '5432'
+    pg_db = 'ny_taxi'
 
+    year = 2021
+    month = 1
+    
+    target_table = 'yellow_taxi_data'
+    chunksize = 100000
 
-# In[9]:
+    prefix = 'https://github.com/DataTalksClub/nyc-tlc-data/releases/download/yellow'
+    url = f'{prefix}/yellow_tripdata_{year}-{month:02d}.csv.gz'
 
+    engine = create_engine(f'postgresql+psycopg://{pg_user}:{pg_pass}@{pg_host}:{pg_port}/{pg_db}')
 
-uv add sqlalchemy psycopg binary
+    df_iter = pd.read_csv(
+        url,
+        dtype = dtype,
+        parse_dates = parse_dates,
+        iterator = True,
+        chunksize = chunksize,
+    )
 
-
-# In[10]:
-
-
-from sqlalchemy import create_engine
-engine = create_engine('postgresql+psycopg://root:root@localhost:5432/ny_taxi')
-
-
-# In[11]:
-
-
-print(pd.io.sql.get_schema(df, name='yellow_taxi_data', con=engine))
-
-
-# In[16]:
-
-
-df.head(0)
-
-
-# In[14]:
-
-
-df.head(n=0).to_sql(name='yellow_taxi_data', con=engine, if_exists='replace')
-
-
-# In[19]:
-
-
-len(df)
-
-
-# In[32]:
-
-
-df_iter = pd.read_csv(
-    url,
-    dtype = dtype,
-    parse_dates = parse_dates,
-    iterator = True,
-    chunksize = 100000,
-)
-
-
-# In[33]:
-
-
-from tqdm.auto import tqdm
-
-
-# In[34]:
-
-
-for df_chunk in tqdm(df_iter):
-    df_chunk.to_sql(name='yellow_taxi_data', con = engine, if_exists = 'append')
-
-
-# In[25]:
-
-
-for df in df_iter:
-    print(len(df))
-
+    first = True
+    for df_chunk in tqdm(df_iter):
+        if first:
+            df_chunk.head(0).to_sql(
+                name=target_table, 
+                con=engine, 
+                if_exists='replace'
+            )
+            first = False
+        
+        df_chunk.to_sql(
+            name=target_table, 
+            con = engine, 
+            if_exists = 'append'
+        )
+        
+if __name__ == '__main__':
+    run()
